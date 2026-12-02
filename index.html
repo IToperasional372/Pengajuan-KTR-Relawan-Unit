@@ -1194,6 +1194,7 @@
               <tr><td class="py-1.5 text-slate-500">Nama Lengkap</td><td class="font-semibold text-slate-800">${data.nama}</td></tr>
               <tr><td class="py-1.5 text-slate-500">Jabatan</td><td>${data.jabatan || "-"}</td></tr>
               <tr><td class="py-1.5 text-slate-500">Tgl Masuk</td><td>${data.tglMasuk} (${calculateMasaKerja(data.tglMasuk)})</td></tr>
+              <tr><td class="py-1.5 text-slate-500">Email Unit</td><td class="font-medium text-blue-700 break-all">${data.email ? escapeHtml(data.email) : '<span class="text-slate-400 italic">Belum diisi</span>'}</td></tr>
             </table>
           </div>
           <div class="bg-white p-4 rounded-lg border shadow-sm">
@@ -1281,6 +1282,7 @@
                   <label class="text-xs font-semibold text-slate-600">Nama Lengkap Relawan<input id="edit-nama" value="${escapeEditValue(data.nama)}" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"></label>
                   <label class="text-xs font-semibold text-slate-600">Jabatan<input id="edit-jabatan" value="${escapeEditValue(data.jabatan)}" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"></label>
                   <label class="text-xs font-semibold text-slate-600">Tanggal Masuk<input id="edit-tglMasuk" value="${escapeEditValue(data.tglMasuk)}" placeholder="Contoh: 01/01/2020" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"></label>
+                  <label class="text-xs font-semibold text-slate-600 md:col-span-2">Email Aktif Unit<input id="edit-email" type="email" value="${escapeEditValue(data.email || '')}" placeholder="Contoh: unit.bimba@gmail.com" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"></label>
                 </div>
               </div>
 
@@ -1439,11 +1441,12 @@
     }
 
     function saveEditPengajuan(id) {
-      const keys=['unit','nama','jabatan','tglMasuk','m1Tahun','m1Bulan','m1Murid','m2Tahun','m2Bulan','m2Murid','m3Tahun','m3Bulan','m3Murid','rbSaatIni','ktrSaatIni','pengajuanRB','pengajuanKTR','rekomendasi'];
+      const keys=['unit','nama','jabatan','tglMasuk','email','m1Tahun','m1Bulan','m1Murid','m2Tahun','m2Bulan','m2Murid','m3Tahun','m3Bulan','m3Murid','rbSaatIni','ktrSaatIni','pengajuanRB','pengajuanKTR','rekomendasi'];
       const changes={};
       keys.forEach(key=>{const el=document.getElementById('edit-'+key); if(el) changes[key]=el.value.trim();});
       const requiredLabels={unit:'Nama Unit',nama:'Nama Relawan',jabatan:'Jabatan',tglMasuk:'Tanggal Masuk',m1Tahun:'Tahun Bulan 1',m1Bulan:'Periode Bulan 1',m1Murid:'Murid Aktif Bulan 1',m2Tahun:'Tahun Bulan 2',m2Bulan:'Periode Bulan 2',m2Murid:'Murid Aktif Bulan 2',m3Tahun:'Tahun Bulan 3',m3Bulan:'Periode Bulan 3',m3Murid:'Murid Aktif Bulan 3',rbSaatIni:'RB Saat Ini',ktrSaatIni:'KTR Saat Ini',pengajuanRB:'Pengajuan RB',pengajuanKTR:'Pengajuan KTR'};
       for (const [key,label] of Object.entries(requiredLabels)) { if (!changes[key]) { showToast(label+' wajib diisi.','error'); document.getElementById('edit-'+key)?.focus(); return; } }
+      if (changes.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(changes.email)) { showToast('Format alamat email tidak valid.','error'); document.getElementById('edit-email')?.focus(); return; }
       for (const key of ['m1Murid','m2Murid','m3Murid']) { if (!Number.isInteger(Number(changes[key])) || Number(changes[key]) < 0) { showToast('Jumlah murid aktif harus berupa angka bulat 0 atau lebih.','error'); document.getElementById('edit-'+key)?.focus(); return; } }
 
       const targetItem = currentPengajuanData.find(x => String(x.id) === String(id));
@@ -1560,10 +1563,7 @@
       targetItem.status = action.newStatus;
       targetItem.alasanTolak = action.newStatus === 'Tidak Disarankan' ? (alasan || '') : '';
       targetItem.diprosesOleh = action.newStatus === 'Pending' ? '-' : activeUserName;
-
-      syncUiInstantly();
-      showToast('Status pengajuan berhasil diperbarui.');
-
+      // 2. Simpan ke Google Sheets secara senyap di latar belakang
       activePendingMutations++;
       google.script.run
         .withSuccessHandler(function(res) {
