@@ -418,6 +418,9 @@
           },
           getSppData(token) {
             invoke({ action: 'getSppData', token }, r => (r && Array.isArray(r.spp)) ? r.spp : []);
+          },
+          checkNewSubmissions(token) {
+            invoke({ action: 'checkNewSubmissions', token }, null, true);
           }
         };
       }
@@ -445,6 +448,9 @@
     let authToken = sessionStorage.getItem('authToken') || '';
     let lastSyncTime = null;
     let syncTimer = null;
+    let fastPollTimer = null;
+    let lastKnownLatestId = '';
+    let lastKnownCount = 0;
     let isSyncing = false;
     let activePendingMutations = 0;
     let transitionPathData = [];
@@ -543,6 +549,13 @@
             const st = payload.dashboard || {};
             renderDashboardData({pengajuanTotal:st.total ?? currentPengajuanData.length,pengajuanPending:st.pending ?? currentPengajuanData.filter(x=>x.status==='Pending').length,pengajuanDisetujui:st.approved ?? currentDatabaseData.length,pengajuanDitolak:st.rejected ?? currentPengajuanData.filter(x=>x.status==='Tidak Disarankan').length});
             renderAdminPerformance(payload.performance || null);
+            lastKnownCount = currentPengajuanData.length;
+            if (payload.latestId) {
+              lastKnownLatestId = String(payload.latestId);
+            } else if (currentPengajuanData.length) {
+              const sortedByRow = [...currentPengajuanData].sort((a, b) => Number(b.rowIndex || 0) - Number(a.rowIndex || 0));
+              lastKnownLatestId = String(sortedByRow[0].id || '');
+            }
             lastSyncTime = new Date(payload.syncTime || Date.now());
             const syncLabel = document.getElementById('syncStatusText');
             if (syncLabel) syncLabel.textContent = 'Sinkron terakhir: ' + lastSyncTime.toLocaleTimeString('id-ID');
@@ -560,8 +573,60 @@
         .getInitialData(authToken);
     }
 
+    function playNewSubmissionChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [587.33, 880].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.12);
+          gain.gain.setValueAtTime(0.001, now + i * 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.05, now + i * 0.12 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.25);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.12);
+          osc.stop(now + i * 0.12 + 0.27);
+        });
+      } catch (e) {}
+    }
+
+    function checkIncomingSubmissionsQuietly() {
+      if (document.hidden || isSyncing || activePendingMutations > 0 || !authToken) return;
+      if (!document.getElementById('editPengajuanPanel')?.classList.contains('hidden')) return;
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (!res || !res.success || isSyncing || activePendingMutations > 0) return;
+          const serverCount = Number(res.count || 0);
+          const serverLatestId = String(res.latestId || '');
+          const hasNewData = (lastKnownCount > 0 && serverCount !== lastKnownCount) ||
+                             (lastKnownLatestId && serverLatestId && serverLatestId !== lastKnownLatestId);
+
+          if (hasNewData) {
+            const isIncrease = serverCount > lastKnownCount;
+            fetchAllData(false);
+            if (isIncrease && res.latestNama) {
+              playNewSubmissionChime();
+              showToast(`🔔 Pengajuan baru masuk: ${res.latestNama} (${res.latestUnit || 'Unit'})`, 'info');
+            }
+          }
+        })
+        .checkNewSubmissions(authToken);
+    }
+
     function startAutoSync() {
       if (syncTimer) clearInterval(syncTimer);
+      if (fastPollTimer) clearInterval(fastPollTimer);
+
+      // Pengecekan ringan setiap 5 detik untuk mendeteksi data baru secara real-time
+      fastPollTimer = setInterval(checkIncomingSubmissionsQuietly, 5000);
+
+      // Sinkronisasi penuh berkala setiap 60 detik
       syncTimer = setInterval(() => {
         if (document.hidden || isSyncing || activePendingMutations > 0) return;
         if (!document.getElementById('detailModal').classList.contains('hidden') ||
@@ -571,12 +636,19 @@
       }, 60000);
     }
 
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && authToken) {
+        checkIncomingSubmissionsQuietly();
+      }
+    });
+
     function showToast(message, type='success') {
       let el = document.getElementById('appToast');
       if (!el) { el=document.createElement('div'); el.id='appToast'; el.className='fixed top-5 right-5 z-[200] px-4 py-3 rounded-lg shadow-xl text-sm font-semibold text-white transition-opacity'; document.body.appendChild(el); }
-      el.className = 'fixed top-5 right-5 z-[200] px-4 py-3 rounded-lg shadow-xl text-sm font-semibold text-white ' + (type==='error'?'bg-rose-600':'bg-emerald-600');
+      const bgCls = type === 'error' ? 'bg-rose-600' : (type === 'info' ? 'bg-blue-600 border border-blue-400' : 'bg-emerald-600');
+      el.className = 'fixed top-5 right-5 z-[200] px-4 py-3 rounded-lg shadow-xl text-sm font-semibold text-white ' + bgCls;
       el.textContent=message; el.style.display='block';
-      clearTimeout(el._hideTimer); el._hideTimer=setTimeout(()=>{el.style.display='none';},3500);
+      clearTimeout(el._hideTimer); el._hideTimer=setTimeout(()=>{el.style.display='none';},4200);
     }
 
     function switchTab(tabId) {
@@ -1640,6 +1712,9 @@
 
     function logout() { 
       if (syncTimer) clearInterval(syncTimer);
+      if (fastPollTimer) clearInterval(fastPollTimer);
+      lastKnownLatestId = '';
+      lastKnownCount = 0;
       if (authToken) google.script.run.logoutUser(authToken);
       authToken = ''; sessionStorage.removeItem('authToken');
       sessionStorage.removeItem('activeUser'); 
