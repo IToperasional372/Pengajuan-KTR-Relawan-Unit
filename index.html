@@ -1222,6 +1222,16 @@
             <h4 class="text-xs font-bold text-slate-600 mb-2">REKOMENDASI / KETERANGAN</h4>
             <div class="p-4 bg-white border border-slate-200 rounded-lg text-sm italic text-slate-700 leading-relaxed shadow-inner">"${data.rekomendasi}"</div>
           </div>
+
+          <div class="md:col-span-2">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <h4 class="text-xs font-bold text-slate-600 uppercase flex items-center gap-1.5">
+                <i class="fa-solid fa-history text-indigo-600"></i> Riwayat Pengajuan Periode Sebelumnya
+              </h4>
+              <span class="text-[10px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-full px-2.5 py-0.5">Bahan Pertimbangan</span>
+            </div>
+            ${renderPreviousPeriodHistory(data)}
+          </div>
           
           <div class="md:col-span-2">
              <h4 class="text-xs font-bold text-slate-600 mb-2 uppercase">Analisis Kelayakan &amp; Finansial</h4>
@@ -1319,6 +1329,83 @@
       document.getElementById('modalFooter').innerHTML = footerHTML + `<button onclick="closeModal()" class="px-6 py-2.5 bg-slate-200 font-semibold rounded-lg hover:bg-slate-300 transition-colors">Tutup</button>`;
       document.getElementById('detailModal').classList.remove('hidden');
       loadAuditTimeline(data);
+    }
+
+    function renderPreviousPeriodHistory(currentData) {
+      const targetName = String(currentData.nama || '').trim().toLowerCase();
+      const targetUnit = String(currentData.unit || '').trim().toLowerCase();
+      if (!targetName) {
+        return `<div class="p-4 bg-white border border-dashed border-slate-300 rounded-xl text-xs text-slate-500">Nama relawan tidak tersedia untuk pencocokan riwayat.</div>`;
+      }
+
+      // Cari pengajuan lain milik relawan yang sama (diutamakan unit sama, namun tetap tampilkan jika pindah unit)
+      const previousItems = currentPengajuanData
+        .filter(item => String(item.id) !== String(currentData.id) && String(item.nama || '').trim().toLowerCase() === targetName)
+        .sort((a, b) => {
+          const da = parseTanggalPengajuan(a.tanggal);
+          const db = parseTanggalPengajuan(b.tanggal);
+          if (da && db) return db - da;
+          return Number(b.rowIndex || 0) - Number(a.rowIndex || 0);
+        });
+
+      if (!previousItems.length) {
+        return `
+          <div class="p-4 bg-white border border-dashed border-slate-300 rounded-xl flex items-center gap-3 text-xs text-slate-500">
+            <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center shrink-0"><i class="fa-solid fa-folder-open"></i></span>
+            <div>
+              <p class="font-semibold text-slate-700">Belum ada pengajuan pada periode sebelumnya</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Ini merupakan pengajuan pertama yang tercatat atas nama <strong>${escapeHtml(currentData.nama)}</strong>.</p>
+            </div>
+          </div>`;
+      }
+
+      const approvedPrev = previousItems.filter(x => x.status === 'Disetujui').length;
+      const rejectedPrev = previousItems.filter(x => x.status === 'Tidak Disarankan').length;
+      const pendingPrev = previousItems.filter(x => x.status === 'Pending').length;
+
+      return `
+        <div class="bg-white border border-indigo-200 rounded-xl overflow-hidden shadow-sm">
+          <div class="bg-indigo-50/80 px-4 py-2.5 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-indigo-900">Ditemukan ${previousItems.length} pengajuan sebelumnya atas nama ${escapeHtml(currentData.nama)}</span>
+            <div class="flex flex-wrap gap-2 text-[11px] font-bold">
+              <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Disetujui: ${approvedPrev}</span>
+              <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Tidak Disarankan: ${rejectedPrev}</span>
+              ${pendingPrev ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Pending: ${pendingPrev}</span>` : ''}
+            </div>
+          </div>
+          <div class="divide-y divide-slate-100 max-h-60 overflow-y-auto">
+            ${previousItems.map(prev => {
+              const badgeCls = prev.status === 'Disetujui'
+                ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                : (prev.status === 'Tidak Disarankan' ? 'bg-rose-100 text-rose-700 border-rose-200' : 'bg-amber-100 text-amber-700 border-amber-200');
+              const isSameUnit = String(prev.unit || '').trim().toLowerCase() === targetUnit;
+              return `
+                <div class="p-3.5 hover:bg-slate-50 transition-colors text-xs space-y-1.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">${escapeHtml(prev.id)}</span>
+                      <span class="font-semibold text-slate-700"><i class="fa-regular fa-calendar mr-1 text-slate-400"></i>${escapeHtml(prev.tanggal || '-')}</span>
+                      <span class="text-slate-500">• Unit: <strong class="text-slate-700">${escapeHtml(prev.unit || '-')}</strong>${!isSameUnit ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">Unit Berbeda</span>' : ''}</span>
+                    </div>
+                    <span class="px-2.5 py-0.5 border rounded-full text-[10px] font-bold uppercase ${badgeCls}">${escapeHtml(prev.status || 'Pending')}</span>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 pt-0.5">
+                    <div>
+                      <span class="text-slate-400">Perubahan:</span>
+                      <strong class="text-slate-700">${escapeHtml(prev.rbSaatIni || '-')} / ${escapeHtml(prev.ktrSaatIni || '-')}</strong>
+                      <i class="fa-solid fa-arrow-right mx-1 text-[10px] text-slate-400"></i>
+                      <strong class="text-indigo-700">${escapeHtml(prev.pengajuanRB || '-')} / ${escapeHtml(prev.pengajuanKTR || '-')}</strong>
+                      <span class="ml-2 text-slate-400">| MA 3 Bln:</span> <strong class="text-slate-700">${escapeHtml(prev.murid1 || '-')}; ${escapeHtml(prev.murid2 || '-')}; ${escapeHtml(prev.murid3 || '-')}</strong>
+                    </div>
+                    <div class="text-slate-500">
+                      SPP: <strong class="text-slate-700">${escapeHtml(prev.presentase || '-')}</strong> · Oleh: <strong class="text-slate-700">${escapeHtml(prev.diprosesOleh || '-')}</strong>
+                    </div>
+                  </div>
+                  ${prev.alasanTolak ? `<div class="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px]"><strong>Alasan Tidak Disarankan:</strong> ${escapeHtml(prev.alasanTolak)}</div>` : ''}
+                </div>`;
+            }).join('')}
+          </div>
+        </div>`;
     }
 
     function escapeEditValue(value) {
