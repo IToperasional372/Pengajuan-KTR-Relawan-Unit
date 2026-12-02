@@ -435,6 +435,7 @@
     if (logoSide) logoSide.src = LINK_LOGO_BIMBA;
 
     let currentPengajuanData = [];
+    let currentRiwayatArchiveData = [];
     let filteredPengajuanData = [];
     let currentDatabaseData = [];
     let currentSppData = [];
@@ -463,6 +464,7 @@
       });
     }
 
+    // FUNGSI TOGGLE SIDEBAR
     function toggleSidebar() {
       isSidebarOpen = !isSidebarOpen;
       const sidebar = document.getElementById('sidebar');
@@ -508,6 +510,7 @@
       }
     }
 
+    // FUNGSI UPDATE SALAM DI SIDEBAR
     function setDynamicGreeting(userName) {
        const hour = new Date().getHours();
        let greet = "Selamat Malam";
@@ -529,6 +532,7 @@
         .withSuccessHandler(function(payload) {
           if (activePendingMutations === 0) {
             currentPengajuanData = autoSortData(payload.pengajuan || [], currentSortDir);
+            currentRiwayatArchiveData = Array.isArray(payload.riwayatArchive) ? payload.riwayatArchive : [];
             currentSppData = payload.spp || [];
             currentDatabaseData = payload.database || currentPengajuanData.filter(x => x.status === 'Disetujui');
             populatePengajuanUnitFilter();
@@ -1099,7 +1103,7 @@
       const attention = (currentPengajuanData || []).filter(x => x.status === 'Pending' && hitungUmurPengajuan(x.tanggal) >= 4 && hitungUmurPengajuan(x.tanggal) <= 7);
       if (!overdue.length && !attention.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
       el.classList.remove('hidden');
-      el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><div><i class="fa-solid fa-bell mr-2"></i><strong>Notifikasi Pengajuan:</strong> ${overdue.length} pengajuan terlambat (&gt;7 hari), ${attention.length} perlu perhatian (4–7 hari).</div><button onclick="switchTab('pengajuan'); document.getElementById('filterStatusPengajuan').value='Pending'; applyPengajuanFilters();" class="font-bold underline">Lihat pengajuan Pending</button></div>`;
+      el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><div><i class="fa-solid fa-bell mr-2"></i><strong>Notifikasi Pengajuan:</strong> ${overdue.length} pengajuan terlambat (>7 hari), ${attention.length} perlu perhatian (4–7 hari).</div><button onclick="applyPengajuanFilters(); document.getElementById('filterStatusPengajuan').value='Pending'; applyPengajuanFilters();" class="font-bold underline">Lihat pengajuan Pending</button></div>`;
     }
 
     function parseTanggalPengajuan(value) {
@@ -1193,7 +1197,7 @@
             </table>
           </div>
           <div class="bg-white p-4 rounded-lg border shadow-sm">
-            <h4 class="text-xs font-bold text-blue-700 mb-3 border-b pb-1">INFO KTR &amp; RB</h4>
+            <h4 class="text-xs font-bold text-blue-700 mb-3 border-b pb-1">INFO KTR & RB</h4>
             <table class="w-full text-sm">
               <tr><td class="py-1.5 text-slate-500">RB Saat Ini</td><td class="font-medium">${data.rbSaatIni || "-"}</td></tr>
               <tr><td class="py-1.5 text-slate-500">KTR Saat Ini</td><td class="font-medium">${data.ktrSaatIni || "-"}</td></tr>
@@ -1234,7 +1238,7 @@
           </div>
           
           <div class="md:col-span-2">
-             <h4 class="text-xs font-bold text-slate-600 mb-2 uppercase">Analisis Kelayakan &amp; Finansial</h4>
+             <h4 class="text-xs font-bold text-slate-600 mb-2 uppercase">Analisis Kelayakan & Finansial</h4>
              <div class="p-5 border rounded-xl flex flex-col gap-4 shadow-sm ${pctColor}">
                 <div class="flex items-center justify-between">
                     <div>
@@ -1288,7 +1292,7 @@
               </div>
 
               <div class="bg-white border border-slate-200 rounded-xl p-4">
-                <div class="flex items-center gap-2 mb-4"><span class="w-7 h-7 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center text-xs font-bold">3</span><div><h5 class="font-bold text-slate-800 text-sm">Informasi RB &amp; KTR</h5><p class="text-[11px] text-slate-500">Periksa posisi saat ini dan tujuan pengajuan.</p></div></div>
+                <div class="flex items-center gap-2 mb-4"><span class="w-7 h-7 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center text-xs font-bold">3</span><div><h5 class="font-bold text-slate-800 text-sm">Informasi RB & KTR</h5><p class="text-[11px] text-slate-500">Periksa posisi saat ini dan tujuan pengajuan.</p></div></div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                   ${[['rbSaatIni','RB Saat Ini',data.rbSaatIni],['ktrSaatIni','KTR Saat Ini',data.ktrSaatIni],['pengajuanRB','Pengajuan RB',data.pengajuanRB],['pengajuanKTR','Pengajuan KTR',data.pengajuanKTR]].map(([key,label,value]) => `<label class="text-xs font-semibold text-slate-600">${label}<input id="edit-${key}" value="${escapeEditValue(value)}" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"></label>`).join('')}
                 </div>
@@ -1307,7 +1311,7 @@
 
           <div class="md:col-span-2 bg-white p-4 border border-slate-200 rounded-xl shadow-sm mt-2">
             <div class="flex items-center justify-between gap-2 mb-3">
-              <h4 class="text-xs font-bold text-blue-700 uppercase tracking-wider"><i class="fa-solid fa-clock-rotate-left mr-1"></i> Timeline &amp; Riwayat Audit</h4>
+              <h4 class="text-xs font-bold text-blue-700 uppercase tracking-wider"><i class="fa-solid fa-clock-rotate-left mr-1"></i> Timeline & Riwayat Audit</h4>
               <span class="text-[10px] text-slate-400">Riwayat proses pengajuan</span>
             </div>
             <div id="auditTimeline" class="text-sm text-slate-500">Memuat riwayat...</div>
@@ -1332,15 +1336,31 @@
     }
 
     function renderPreviousPeriodHistory(currentData) {
-      const targetName = String(currentData.nama || '').trim().toLowerCase();
+      const normalizeName = v => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
+      const targetName = normalizeName(currentData.nama);
       const targetUnit = String(currentData.unit || '').trim().toLowerCase();
       if (!targetName) {
         return `<div class="p-4 bg-white border border-dashed border-slate-300 rounded-xl text-xs text-slate-500">Nama relawan tidak tersedia untuk pencocokan riwayat.</div>`;
       }
 
-      // Cari pengajuan lain milik relawan yang sama (diutamakan unit sama, namun tetap tampilkan jika pindah unit)
-      const previousItems = currentPengajuanData
-        .filter(item => String(item.id) !== String(currentData.id) && String(item.nama || '').trim().toLowerCase() === targetName)
+      // Gabungkan riwayat dari sheet R_Pengajuan (arsip periode sebelumnya) dan pengajuan lain di Pengajuan_KTR
+      const archiveMatches = (currentRiwayatArchiveData || [])
+        .filter(item => normalizeName(item.nama) === targetName)
+        .map(item => ({ ...item, _sourceLabel: 'Arsip R_Pengajuan' }));
+
+      const currentSheetMatches = (currentPengajuanData || [])
+        .filter(item => String(item.id) !== String(currentData.id) && normalizeName(item.nama) === targetName)
+        .map(item => ({ ...item, _sourceLabel: 'Pengajuan_KTR' }));
+
+      // Hindari duplikat jika entri yang sama persis tercatat di kedua sheet
+      const seenKeys = new Set();
+      const previousItems = [...archiveMatches, ...currentSheetMatches]
+        .filter(item => {
+          const key = `${normalizeName(item.nama)}|${String(item.tanggal || '').trim()}|${String(item.pengajuanKTR || '').trim()}`;
+          if (seenKeys.has(key)) return false;
+          seenKeys.add(key);
+          return true;
+        })
         .sort((a, b) => {
           const da = parseTanggalPengajuan(a.tanggal);
           const db = parseTanggalPengajuan(b.tanggal);
@@ -1354,7 +1374,7 @@
             <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center shrink-0"><i class="fa-solid fa-folder-open"></i></span>
             <div>
               <p class="font-semibold text-slate-700">Belum ada pengajuan pada periode sebelumnya</p>
-              <p class="text-[11px] text-slate-400 mt-0.5">Ini merupakan pengajuan pertama yang tercatat atas nama <strong>${escapeHtml(currentData.nama)}</strong>.</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Tidak ditemukan riwayat pengajuan terdahulu atas nama <strong>${escapeHtml(currentData.nama)}</strong> di sheet Pengajuan maupun R_Pengajuan.</p>
             </div>
           </div>`;
       }
@@ -1384,6 +1404,7 @@
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-2">
                       <span class="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-100">${escapeHtml(prev.id)}</span>
+                      <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">${escapeHtml(prev._sourceLabel)}</span>
                       <span class="font-semibold text-slate-700"><i class="fa-regular fa-calendar mr-1 text-slate-400"></i>${escapeHtml(prev.tanggal || '-')}</span>
                       <span class="text-slate-500">• Unit: <strong class="text-slate-700">${escapeHtml(prev.unit || '-')}</strong>${!isSameUnit ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">Unit Berbeda</span>' : ''}</span>
                     </div>
