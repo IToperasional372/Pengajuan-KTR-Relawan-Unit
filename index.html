@@ -1833,17 +1833,41 @@
     function logout() { 
       if (syncTimer) clearInterval(syncTimer);
       if (realtimePollTimer) clearInterval(realtimePollTimer);
-      if (authToken) google.script.run.logoutUser(authToken);
-      authToken = ''; sessionStorage.removeItem('authToken');
+      try {
+        if (authToken && typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(function() {})
+            .withFailureHandler(function() {})
+            .logoutUser(authToken);
+        }
+      } catch (e) {}
+      authToken = '';
+      sessionStorage.removeItem('authToken');
+      sessionStorage.removeItem('token');
       sessionStorage.removeItem('activeUser'); 
       sessionStorage.removeItem('activeRole'); 
-      document.getElementById('username').value = '';
-      document.getElementById('password').value = '';
+      const userEl = document.getElementById('username');
+      const passEl = document.getElementById('password');
+      if (userEl) userEl.value = '';
+      if (passEl) passEl.value = '';
       const btn = document.getElementById('btnLogin');
-      btn.innerHTML = 'Masuk'; 
-      btn.disabled = false;
-      currentPengajuanData = []; 
-      checkLoginSession(); 
+      if (btn) {
+        btn.innerHTML = 'Masuk'; 
+        btn.disabled = false;
+      }
+      const loader = document.getElementById('globalLoader');
+      if (loader) loader.style.display = 'none';
+      closeModal();
+      closeCustomConfirm();
+      closeCustomPrompt();
+      currentPengajuanData = [];
+      currentDatabaseData = [];
+      filteredPengajuanData = [];
+      filteredDatabaseData = [];
+      knownSubmissionCount = -1;
+      knownLatestId = '';
+      document.getElementById('appWrapper').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
     }
     
     function closeModal() { document.getElementById('detailModal').classList.add('hidden'); }
