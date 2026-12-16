@@ -141,13 +141,23 @@
           <!-- KPI CARDS -->
           <div id="dashboard-cards" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
 
-          <!-- ADMIN PERFORMANCE -->
+          <!-- MONITORING PARTISIPASI UNIT (VALIDASI SPP) -->
           <section class="bg-white border border-slate-200 border-t-4 border-t-indigo-500 rounded-2xl shadow-sm p-5">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-              <div><h3 class="font-extrabold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-gauge-high text-indigo-600"></i> Performa Pemrosesan Admin</h3><p class="text-xs text-slate-500 mt-1">Ringkasan keputusan dan estimasi waktu penyelesaian berdasarkan LOG_KTR.</p></div>
-              <span class="text-[10px] font-bold uppercase tracking-wide text-indigo-700 bg-indigo-50 rounded-full px-3 py-1">Data historis</span>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+              <div>
+                <h3 class="font-extrabold text-slate-800 flex items-center gap-2">
+                  <i class="fa-solid fa-building-circle-check text-indigo-600"></i> Monitoring Partisipasi Pengajuan Unit
+                </h3>
+                <p class="text-xs text-slate-500 mt-1">Perbandingan daftar unit pada sheet <strong>VALIDASI SPP</strong> terhadap pengajuan yang sudah masuk.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="filterPeriodeUnitParticipation" onchange="renderUnitParticipation()" class="px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 bg-slate-50 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                  <option value="">Semua Periode</option>
+                </select>
+                <span id="unitParticipationBadge" class="text-[10px] font-bold uppercase tracking-wide text-indigo-700 bg-indigo-50 rounded-full px-3 py-1">Acuan: VALIDASI SPP</span>
+              </div>
             </div>
-            <div id="adminPerformancePanel" class="text-sm text-slate-500">Memuat data performa admin...</div>
+            <div id="unitParticipationPanel" class="text-sm text-slate-500">Memuat data partisipasi unit...</div>
           </section>
 
           <!-- DECISION SUMMARY + TRANSITION ANALYSIS -->
@@ -557,7 +567,7 @@
           renderSppTable(currentSppData);
           const st = payload.dashboard || {};
           renderDashboardData({pengajuanTotal:st.total ?? currentPengajuanData.length,pengajuanPending:st.pending ?? currentPengajuanData.filter(x=>x.status==='Pending').length,pengajuanDisetujui:st.approved ?? currentDatabaseData.length,pengajuanDitolak:st.rejected ?? currentPengajuanData.filter(x=>x.status==='Tidak Disarankan').length});
-          renderAdminPerformance(payload.performance || null);
+          renderUnitParticipation();
           lastSyncTime = new Date(payload.syncTime || Date.now());
           const timeStr = lastSyncTime.toLocaleTimeString('id-ID');
           const syncLabel = document.getElementById('syncStatusText');
@@ -838,7 +848,7 @@
 
     function populatePeriodeFilters() {
       const periodes = [...new Set(currentPengajuanData.map(item => (item.periode || '').trim()).filter(Boolean))];
-      ['filterPeriodePengajuan', 'filterPeriodeDatabase'].forEach(selectId => {
+      ['filterPeriodePengajuan', 'filterPeriodeDatabase', 'filterPeriodeUnitParticipation'].forEach(selectId => {
         const select = document.getElementById(selectId);
         if (!select) return;
         const selected = select.value;
@@ -971,19 +981,185 @@
       tbody.innerHTML = html;
     }
 
-    function renderAdminPerformance(data) {
-      const target=document.getElementById('adminPerformancePanel');
-      if(!target) return;
-      if(!data) { target.innerHTML='<p class="text-xs text-slate-500">Data performa belum tersedia. Pastikan backend terbaru sudah di-deploy.</p>'; return; }
-      const fmt=n=>Number(n||0).toLocaleString('id-ID');
-      const duration=Number(data.rataRataJam||0);
-      const durationText=duration ? (duration>=24 ? `${(duration/24).toFixed(1).replace('.',',')} hari` : `${duration.toLocaleString('id-ID')} jam`) : 'Belum tersedia';
-      const admins=Array.isArray(data.admin)?data.admin:[];
-      target.innerHTML=`<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-        <div class="rounded-xl bg-indigo-50 border border-indigo-100 p-4"><p class="text-[11px] font-bold uppercase text-indigo-700">Total keputusan tercatat</p><p class="text-2xl font-extrabold text-indigo-800 mt-1">${fmt(data.totalDiproses)}</p></div>
-        <div class="rounded-xl bg-sky-50 border border-sky-100 p-4"><p class="text-[11px] font-bold uppercase text-sky-700">Rata-rata waktu penyelesaian</p><p class="text-2xl font-extrabold text-sky-800 mt-1">${durationText}</p><p class="text-[10px] text-slate-500 mt-1">Dihitung dari waktu pengajuan dibuat sampai keputusan akhir.</p></div>
-      </div>
-      ${admins.length?`<div class="overflow-x-auto"><table class="w-full text-xs min-w-[520px]"><thead><tr class="text-left text-slate-500 border-b"><th class="py-2 pr-3">Admin</th><th class="py-2 px-2 text-center">Total</th><th class="py-2 px-2 text-center">Disetujui</th><th class="py-2 px-2 text-center">Tidak disarankan</th><th class="py-2 pl-2 text-right">Rata-rata durasi</th></tr></thead><tbody>${admins.map(a=>`<tr class="border-b border-slate-100"><td class="py-3 pr-3 font-semibold text-slate-700">${a.nama||'-'}</td><td class="py-3 px-2 text-center font-bold">${fmt(a.total)}</td><td class="py-3 px-2 text-center text-emerald-700">${fmt(a.disetujui)}</td><td class="py-3 px-2 text-center text-rose-700">${fmt(a.tidakDisarankan)}</td><td class="py-3 pl-2 text-right">${a.rataRataJam==null?'—':`${Number(a.rataRataJam).toLocaleString('id-ID')} jam`}</td></tr>`).join('')}</tbody></table></div>`:'<div class="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">Belum ada keputusan admin yang tercatat untuk dihitung.</div>'}`;
+    let unitParticipationViewTab = 'belum';
+    let lastMissingUnitsList = [];
+
+    function normalizeUnitComparisonKey(unitName) {
+      let s = String(unitName || '').toLowerCase().trim();
+      s = s.replace(/\(tk\)/g, 'tk');
+      s = s.replace(/bimba\s*/g, '');
+      s = s.replace(/[^a-z0-9]/g, '');
+      return s;
+    }
+
+    function setUnitParticipationTab(tab) {
+      unitParticipationViewTab = tab;
+      renderUnitParticipation();
+    }
+
+    function copyMissingUnitsToClipboard() {
+      if (!lastMissingUnitsList.length) {
+        showToast('Semua unit sudah melakukan pengajuan!', 'success');
+        return;
+      }
+      const periodeVal = document.getElementById('filterPeriodeUnitParticipation')?.value || 'Semua Periode';
+      const header = `Daftar Unit Belum Mengajukan KTR (${periodeVal}) - Total ${lastMissingUnitsList.length} Unit:\n`;
+      const body = lastMissingUnitsList.map((u, idx) => `${idx + 1}. ${u.unit}`).join('\n');
+      const fullText = header + body;
+
+      const ta = document.createElement('textarea');
+      ta.value = fullText;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`${lastMissingUnitsList.length} nama unit belum mengajukan berhasil disalin!`, 'success');
+      } catch (e) {
+        showToast('Gagal menyalin daftar unit.', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function renderUnitParticipation() {
+      const target = document.getElementById('unitParticipationPanel');
+      if (!target) return;
+
+      const sppUnitsRaw = Array.isArray(currentSppData) ? currentSppData : [];
+      if (!sppUnitsRaw.length) {
+        target.innerHTML = '<p class="text-xs text-slate-500">Data unit pada sheet <strong>VALIDASI SPP</strong> belum tersedia.</p>';
+        return;
+      }
+
+      const seenMaster = new Map();
+      sppUnitsRaw.forEach(row => {
+        const rawName = String(row.unit || '').trim();
+        if (!rawName || rawName === '-' || rawName.toLowerCase() === 'nama unit') return;
+        const key = normalizeUnitComparisonKey(rawName);
+        if (key && !seenMaster.has(key)) {
+          seenMaster.set(key, {
+            key,
+            unit: rawName,
+            ma: row.ma || '-',
+            persentase: row.persentase || '-',
+            count: 0
+          });
+        }
+      });
+
+      const masterUnits = Array.from(seenMaster.values());
+      const totalMaster = masterUnits.length;
+
+      const periodeFilter = document.getElementById('filterPeriodeUnitParticipation')?.value || '';
+      const activeSubmissions = (currentPengajuanData || []).filter(item => {
+        if (!periodeFilter) return true;
+        return String(item.periode || '').trim() === periodeFilter;
+      });
+
+      const submissionCountByKey = {};
+      activeSubmissions.forEach(item => {
+        const k = normalizeUnitComparisonKey(item.unit);
+        if (!k) return;
+        submissionCountByKey[k] = (submissionCountByKey[k] || 0) + 1;
+      });
+
+      const submittedUnits = [];
+      const missingUnits = [];
+
+      masterUnits.forEach(u => {
+        const cnt = submissionCountByKey[u.key] || 0;
+        u.count = cnt;
+        if (cnt > 0) submittedUnits.push(u);
+        else missingUnits.push(u);
+      });
+
+      lastMissingUnitsList = missingUnits;
+
+      const pctDone = totalMaster ? Math.round((submittedUnits.length / totalMaster) * 100) : 0;
+      const searchKw = (document.getElementById('searchUnitParticipationInput')?.value || '').trim().toLowerCase();
+
+      const activeList = unitParticipationViewTab === 'sudah' ? submittedUnits : missingUnits;
+      const filteredList = searchKw
+        ? activeList.filter(u => u.unit.toLowerCase().includes(searchKw))
+        : activeList;
+
+      const badgeEl = document.getElementById('unitParticipationBadge');
+      if (badgeEl) badgeEl.textContent = `Total Acuan: ${totalMaster} Unit`;
+
+      target.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+          <div class="rounded-xl bg-indigo-50 border border-indigo-100 p-4">
+            <p class="text-[11px] font-bold uppercase text-indigo-700">Total Unit (Validasi SPP)</p>
+            <p class="text-2xl font-extrabold text-indigo-900 mt-1">${totalMaster} <span class="text-xs font-semibold text-indigo-600">Unit</span></p>
+            <p class="text-[10px] text-slate-500 mt-1">Acuan master unit dari tab VALIDASI SPP</p>
+          </div>
+          <div class="rounded-xl bg-emerald-50 border border-emerald-100 p-4">
+            <div class="flex items-center justify-between">
+              <p class="text-[11px] font-bold uppercase text-emerald-700">Sudah Mengajukan</p>
+              <span class="text-xs font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">${pctDone}%</span>
+            </div>
+            <p class="text-2xl font-extrabold text-emerald-800 mt-1">${submittedUnits.length} <span class="text-xs font-semibold text-emerald-600">/ ${totalMaster} Unit</span></p>
+            <div class="w-full h-1.5 bg-emerald-200/70 rounded-full mt-2 overflow-hidden">
+              <div class="h-full bg-emerald-600 rounded-full transition-all duration-300" style="width:${pctDone}%"></div>
+            </div>
+          </div>
+          <div class="rounded-xl bg-rose-50 border border-rose-100 p-4">
+            <div class="flex items-center justify-between">
+              <p class="text-[11px] font-bold uppercase text-rose-700">Belum Mengajukan</p>
+              <span class="text-xs font-extrabold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">${100 - pctDone}%</span>
+            </div>
+            <p class="text-2xl font-extrabold text-rose-800 mt-1">${missingUnits.length} <span class="text-xs font-semibold text-rose-600">/ ${totalMaster} Unit</span></p>
+            <p class="text-[10px] text-rose-700/80 mt-1">Unit yang belum tercatat mengajukan KTR</p>
+          </div>
+        </div>
+
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 mb-3 pt-2 border-t border-slate-100">
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="setUnitParticipationTab('belum')"
+              class="px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${unitParticipationViewTab === 'belum' ? 'bg-rose-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+              <i class="fa-solid fa-circle-exclamation mr-1"></i> Belum Mengajukan (${missingUnits.length})
+            </button>
+            <button type="button" onclick="setUnitParticipationTab('sudah')"
+              class="px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${unitParticipationViewTab === 'sudah' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+              <i class="fa-solid fa-circle-check mr-1"></i> Sudah Mengajukan (${submittedUnits.length})
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative flex-1 sm:w-56">
+              <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input type="text" id="searchUnitParticipationInput" value="${escapeHtml(searchKw)}" oninput="renderUnitParticipation()"
+                placeholder="Cari nama unit..." class="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            </div>
+            ${unitParticipationViewTab === 'belum' && missingUnits.length ? `
+              <button type="button" onclick="copyMissingUnitsToClipboard()"
+                class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm">
+                <i class="fa-regular fa-copy"></i> Salin Daftar Belum Mengajukan
+              </button>` : ''}
+          </div>
+        </div>
+
+        ${filteredList.length ? `
+          <div class="max-h-60 overflow-y-auto pr-1 sidebar-scrollbar grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2">
+            ${filteredList.map((u, idx) => `
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${unitParticipationViewTab === 'belum' ? 'bg-rose-50/40 border-rose-200/80 text-slate-700' : 'bg-emerald-50/40 border-emerald-200/80 text-slate-700'}">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-5 h-5 rounded-md text-[10px] font-bold flex items-center justify-center shrink-0 ${unitParticipationViewTab === 'belum' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${idx + 1}</span>
+                  <span class="font-semibold truncate" title="${escapeHtml(u.unit)}">${escapeHtml(u.unit)}</span>
+                </div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${unitParticipationViewTab === 'belum' ? 'bg-white border border-rose-200 text-rose-600' : 'bg-emerald-100 text-emerald-700'}">
+                  ${unitParticipationViewTab === 'belum' ? 'Belum' : `${u.count} ajuan`}
+                </span>
+              </div>
+            `).join('')}
+          </div>
+        ` : `
+          <div class="rounded-xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500">
+            ${searchKw ? 'Tidak ada nama unit yang cocok dengan pencarian.' : (unitParticipationViewTab === 'belum' ? '🎉 Seluruh unit pada Validasi SPP sudah melakukan pengajuan!' : 'Belum ada unit yang melakukan pengajuan.')}
+          </div>
+        `}
+      `;
     }
 
     function renderDashboardData(stats) {
@@ -1732,6 +1908,7 @@
         pengajuanDisetujui: currentDatabaseData.length,
         pengajuanDitolak: currentPengajuanData.filter(x => x.status === 'Tidak Disarankan').length
       });
+      renderUnitParticipation();
     }
 
     function executeStatusUpdate(alasan) {
