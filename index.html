@@ -337,8 +337,8 @@
                 <p class="text-xs text-slate-500 mt-0.5">Data pengajuan dari sheet <strong>PENGAJUAN DARI DATABASE</strong> untuk dicek dan diproses oleh Kornit.</p>
               </div>
               <div class="flex flex-wrap gap-2">
-                <button onclick="fetchAllData(false, true)" class="bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 px-3.5 py-2 rounded-lg text-sm font-bold shadow-sm flex items-center justify-center gap-2 transition-all">
-                  <i class="fa-solid fa-arrows-rotate"></i> Segarkan
+                <button id="btnManualRefreshDb" onclick="fetchAllData(false, true)" title="Periksa data pengajuan database terbaru" class="bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 px-3.5 py-2 rounded-lg text-sm font-bold shadow-sm flex items-center justify-center gap-2 transition-all">
+                  <i id="iconManualRefreshDb" class="fa-solid fa-arrows-rotate"></i> Segarkan
                 </button>
                 <button onclick="exportPengajuanDbExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-bold shadow flex items-center justify-center gap-2 transition-all">
                   <i class="fa-solid fa-file-excel"></i> Ekspor Excel
@@ -1077,8 +1077,12 @@
       isSyncing = true;
       const btnRefresh = document.getElementById('btnManualRefresh');
       const iconRefresh = document.getElementById('iconManualRefresh');
+      const btnRefreshDb = document.getElementById('btnManualRefreshDb');
+      const iconRefreshDb = document.getElementById('iconManualRefreshDb');
       if (btnRefresh) btnRefresh.disabled = true;
       if (iconRefresh) iconRefresh.classList.add('fa-spin');
+      if (btnRefreshDb) btnRefreshDb.disabled = true;
+      if (iconRefreshDb) iconRefreshDb.classList.add('fa-spin');
 
       if (showLoader) {
         document.getElementById('globalLoader').style.display = 'flex';
@@ -1112,12 +1116,16 @@
           isSyncing = false;
           if (btnRefresh) btnRefresh.disabled = false;
           if (iconRefresh) iconRefresh.classList.remove('fa-spin');
+          if (btnRefreshDb) btnRefreshDb.disabled = false;
+          if (iconRefreshDb) iconRefreshDb.classList.remove('fa-spin');
           if (showLoader) document.getElementById('globalLoader').style.display = 'none';
         })
         .withFailureHandler(function(err) {
           isSyncing = false;
           if (btnRefresh) btnRefresh.disabled = false;
           if (iconRefresh) iconRefresh.classList.remove('fa-spin');
+          if (btnRefreshDb) btnRefreshDb.disabled = false;
+          if (iconRefreshDb) iconRefreshDb.classList.remove('fa-spin');
           if (showLoader) document.getElementById('globalLoader').style.display = 'none';
           const msg = err && err.message ? err.message : String(err);
           showToast('Gagal memuat data: ' + msg, 'error');
