@@ -767,7 +767,7 @@
           currentPengajuanDbData = payload.pengajuanDatabase || [];
           currentRiwayatArchiveData = payload.riwayatArchive || [];
           currentSppData = payload.spp || [];
-          currentDatabaseData = payload.database || currentPengajuanData.filter(x => x.status === 'Disetujui');
+          currentDatabaseData = buildCombinedApprovedDatabase();
           populatePeriodeFilters();
           populatePengajuanUnitFilter();
           populatePengajuanDbUnitFilter();
@@ -777,7 +777,7 @@
           applyDatabaseFilters();
           renderSppTable(currentSppData);
           const st = payload.dashboard || {};
-          renderDashboardData({pengajuanTotal:st.total ?? currentPengajuanData.length,pengajuanPending:st.pending ?? currentPengajuanData.filter(x=>x.status==='Pending').length,pengajuanDisetujui:st.approved ?? currentDatabaseData.length,pengajuanDitolak:st.rejected ?? currentPengajuanData.filter(x=>x.status==='Tidak Disarankan').length});
+          renderDashboardData({pengajuanTotal:st.total ?? currentPengajuanData.length,pengajuanPending:st.pending ?? currentPengajuanData.filter(x=>x.status==='Pending').length,pengajuanDisetujui:st.approved ?? currentPengajuanData.filter(x=>x.status==='Disetujui').length,pengajuanDitolak:st.rejected ?? currentPengajuanData.filter(x=>x.status==='Tidak Disarankan').length});
           renderUnitParticipation();
           lastSyncTime = new Date(payload.syncTime || Date.now());
           const timeStr = lastSyncTime.toLocaleTimeString('id-ID');
@@ -907,40 +907,55 @@
           ? "sidebar-btn active w-full flex items-center justify-between gap-2 px-3 py-3 rounded-lg text-white bg-blue-900/50 border border-blue-700/50 shadow-sm transition-all text-sm font-medium"
           : activeClass;
       }
+      if (tabId === 'pengajuan') {
+        populatePeriodeFilters();
+        populatePengajuanUnitFilter();
+        applyPengajuanFilters();
+      } else if (tabId === 'pengajuan-db') {
+        populatePengajuanDbUnitFilter();
+        applyPengajuanDbFilters();
+      } else if (tabId === 'database') {
+        populatePeriodeFilters();
+        applyDatabaseFilters();
+      }
     }
 
-    function exportPengajuanExcel() {
-      if (filteredPengajuanData.length === 0) {
-        showToast("Tidak ada data sesuai filter untuk diekspor!", "error");
-        return;
+    function getDefaultActivePeriode() {
+      if (currentPengajuanData && currentPengajuanData.length) {
+        const last = currentPengajuanData[currentPengajuanData.length - 1];
+        if (last && last.periode) return String(last.periode).trim();
       }
+      const bulanIndo = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+      const now = new Date();
+      return `${bulanIndo[now.getMonth()]} ${now.getFullYear()}`;
+    }
 
-      const exportList = filteredPengajuanData.map((item, index) => ({
-        "No": index + 1,
-        "Periode": item.periode || "-",
-        "Tanggal Pengajuan": formatDateDDMMYYYY(item.tanggal),
-        "Nama Unit": item.unit || "-",
-        "Nama Relawan": item.nama || "-",
-        "Jabatan": item.jabatan || "-",
-        "Tanggal Masuk": formatDateDDMMYYYY(item.tglMasuk),
-        "Masa Kerja": calculateMasaKerja(item.tglMasuk),
-        "KTR Sebelumnya": item.ktrSaatIni || "-",
-        "KTR Tujuan": item.pengajuanKTR || "-",
-        "Persentase": item.presentase || "-",
-        "Status": item.status || "-",
-        "Keterangan/Rekomendasi": item.rekomendasi || "-",
-        "Alasan Tidak Disarankan": item.alasanTolak || "-",
-        "Diproses Oleh": item.diprosesOleh || "-"  
-      }));
-
-      const statusFilter = document.getElementById('filterStatusPengajuan')?.value || '';
-      const statusLabel = statusFilter ? statusFilter.replace(/[^a-zA-Z0-9]+/g, '_') : 'Semua_Status';
-      const fileName = `Data_Pengajuan_${statusLabel}_${formatNowDDMMYYYY(false).replace(/\//g, '-')}.xlsx`;
-      exportExcelWithStyle(exportList, "Pengajuan_Terfilter", fileName);
+    function buildCombinedApprovedDatabase() {
+      const fromForm = (currentPengajuanData || []).filter(x => x.status === 'Disetujui');
+      const fallbackPeriode = getDefaultActivePeriode();
+      const fromDb = (currentPengajuanDbData || [])
+        .filter(x => x.status === 'Disetujui')
+        .map(x => ({
+          id: x.id,
+          unit: x.unit,
+          nama: x.nama,
+          jabatan: x.jabatan,
+          tglMasuk: x.tglMasuk,
+          ktrSaatIni: x.ktrSaatIni,
+          pengajuanKTR: x.accKtr || x.ktrSaatIni,
+          rekomendasi: 'Pengajuan Database',
+          diprosesOleh: x.diprosesOleh || '-',
+          periode: fallbackPeriode,
+          sumber: 'Pengajuan Database'
+        }));
+      return [...fromForm, ...fromDb];
     }
 
     function populatePeriodeFilters() {
-      const periodes = [...new Set(currentPengajuanData.map(item => (item.periode || '').trim()).filter(Boolean))];
+      const periodes = [...new Set([
+        ...currentPengajuanData.map(item => (item.periode || '').trim()),
+        ...currentDatabaseData.map(item => (item.periode || '').trim())
+      ].filter(Boolean))];
       ['filterPeriodePengajuan', 'filterPeriodeDatabase', 'filterPeriodeUnitParticipation'].forEach(selectId => {
         const select = document.getElementById(selectId);
         if (!select) return;
@@ -1274,7 +1289,11 @@
       item.diprosesOleh = newStatus === 'Pending' ? '-' : activeUserName;
       item.keterangan = newStatus === 'Pending' ? '' : note;
 
+      currentDatabaseData = buildCombinedApprovedDatabase();
+      populatePeriodeFilters();
+      applyDatabaseFilters();
       applyPengajuanDbFilters();
+      renderUnitParticipation();
       showToast(`Data ${item.nama} langsung diperbarui (${newStatus}).`);
 
       google.script.run
@@ -1446,13 +1465,18 @@
       const totalMaster = masterUnits.length;
 
       const periodeFilter = document.getElementById('filterPeriodeUnitParticipation')?.value || '';
-      const activeSubmissions = (currentPengajuanData || []).filter(item => {
+      const defaultDbPeriode = getDefaultActivePeriode();
+      const activeFormSubmissions = (currentPengajuanData || []).filter(item => {
         if (!periodeFilter) return true;
         return String(item.periode || '').trim() === periodeFilter;
       });
+      const activeDbSubmissions = (currentPengajuanDbData || []).filter(item => {
+        if (!periodeFilter) return true;
+        return defaultDbPeriode === periodeFilter;
+      });
 
       const submissionCountByKey = {};
-      activeSubmissions.forEach(item => {
+      [...activeFormSubmissions, ...activeDbSubmissions].forEach(item => {
         const k = normalizeUnitComparisonKey(item.unit);
         if (!k) return;
         submissionCountByKey[k] = (submissionCountByKey[k] || 0) + 1;
@@ -2216,10 +2240,8 @@
           pengajuanKTR: changes.pengajuanKTR,
           rekomendasi: changes.rekomendasi || '-'
         });
-        currentDatabaseData = currentPengajuanData.filter(x => x.status === 'Disetujui');
+        currentDatabaseData = buildCombinedApprovedDatabase();
         populatePeriodeFilters();
-        populatePengajuanUnitFilter();
-        applyPengajuanFilters();
         applyDatabaseFilters();
         showDetail(id);
       }
@@ -2312,14 +2334,14 @@
     });
 
     function refreshAllViewsInstantly() {
-      currentDatabaseData = currentPengajuanData.filter(x => x.status === 'Disetujui');
+      currentDatabaseData = buildCombinedApprovedDatabase();
       updatePengajuanStatusCounts();
       applyPengajuanFilters();
       applyDatabaseFilters();
       renderDashboardData({
         pengajuanTotal: currentPengajuanData.length,
         pengajuanPending: currentPengajuanData.filter(x => x.status === 'Pending').length,
-        pengajuanDisetujui: currentDatabaseData.length,
+        pengajuanDisetujui: currentPengajuanData.filter(x => x.status === 'Disetujui').length,
         pengajuanDitolak: currentPengajuanData.filter(x => x.status === 'Tidak Disarankan').length
       });
       renderUnitParticipation();
