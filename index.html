@@ -104,12 +104,13 @@
             <div class="w-6 flex justify-center shrink-0"><i class="fa-solid fa-file-signature text-[1.1rem]"></i></div>
             <span class="sidebar-text whitespace-nowrap">Pengajuan KTR</span>
          </button>
-      </div>
 
-      <div class="p-4 border-t border-blue-700/50 mt-auto bg-blue-900/20">
-         <button onclick="logout()" class="w-full flex items-center justify-center gap-3 bg-red-600 hover:bg-red-700 text-white py-3 rounded-lg font-bold shadow-md transition-all text-sm group overflow-hidden">
-            <i class="fa-solid fa-right-from-bracket group-hover:-translate-x-1 transition-transform shrink-0"></i> 
-            <span id="logoutText" class="sidebar-text transition-opacity duration-200 whitespace-nowrap">Keluar Sistem</span>
+         <button onclick="switchTab('pengajuan-db')" id="btn-pengajuan-db" class="sidebar-btn w-full flex items-center justify-between gap-2 px-3 py-3 rounded-lg text-blue-100/80 hover:bg-blue-700/50 hover:text-white transition-all text-sm font-medium border border-transparent">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-6 flex justify-center shrink-0"><i class="fa-solid fa-table-list text-[1.1rem]"></i></div>
+              <span class="sidebar-text whitespace-nowrap truncate">Pengajuan Database</span>
+            </div>
+            <span id="badgePengajuanDbPending" class="sidebar-text hidden px-2 py-0.5 text-[10px] font-extrabold rounded-full bg-amber-400 text-slate-900 shrink-0">0</span>
          </button>
       </div>
     </aside>
@@ -319,6 +320,63 @@
             </table>
           </div>
         </div>
+
+        <!-- Pengajuan Dari Database Tab -->
+        <div id="pengajuan-db" class="tab-content w-full pb-10 flex flex-col h-full">
+          <div class="flex flex-col gap-3 mb-4">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+              <div>
+                <h2 class="text-2xl font-bold text-slate-800">Pengajuan Dari Database</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Data pengajuan dari sheet <strong>PENGAJUAN DARI DATABASE</strong> untuk dicek dan diproses oleh Kornit.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="fetchAllData(false, true)" class="bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 px-3.5 py-2 rounded-lg text-sm font-bold shadow-sm flex items-center justify-center gap-2 transition-all">
+                  <i class="fa-solid fa-arrows-rotate"></i> Segarkan
+                </button>
+                <button onclick="exportPengajuanDbExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-bold shadow flex items-center justify-center gap-2 transition-all">
+                  <i class="fa-solid fa-file-excel"></i> Ekspor Excel
+                </button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+              <div class="relative"><i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i><input type="text" id="searchPengajuanDb" oninput="applyPengajuanDbFilters()" placeholder="Cari nama relawan, unit, KTR..." class="w-full pl-9 pr-3 py-2 border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none rounded-lg text-sm"></div>
+              <select id="filterStatusPengajuanDb" onchange="applyPengajuanDbFilters()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <option value="">Semua Status</option>
+                <option value="Pending">Menunggu Pemeriksaan</option>
+                <option value="Disetujui">Disetujui (ACC)</option>
+                <option value="Tidak Disarankan">Tidak Disarankan</option>
+              </select>
+              <select id="filterUnitPengajuanDb" onchange="applyPengajuanDbFilters()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none"><option value="">Semua Unit</option></select>
+              <button onclick="resetPengajuanDbFilters()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors"><i class="fa-solid fa-rotate-left mr-1"></i> Reset Filter</button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <div id="pengajuanDbFilterSummary" class="text-slate-500">Menampilkan seluruh data pengajuan database</div>
+              <div class="flex flex-wrap gap-3">
+                <span class="text-emerald-700 font-semibold" id="countDbDisetujui">Disetujui: 0</span>
+                <span class="text-rose-700 font-semibold" id="countDbDitolak">Tidak disarankan: 0</span>
+                <span class="text-amber-700 font-semibold" id="countDbPending">Menunggu: 0</span>
+              </div>
+            </div>
+          </div>
+          <div class="overflow-y-auto rounded-lg border shadow-sm flex-1" style="max-height: calc(100vh - 180px);">
+            <table>
+              <thead class="sticky top-0 z-20 table-header-blue">
+                <tr>
+                  <th class="w-14 text-center">No</th>
+                  <th>Nama Unit</th>
+                  <th>Nama Relawan</th>
+                  <th>Jabatan</th>
+                  <th class="text-center">Masa Kerja</th>
+                  <th class="text-center">Pengajuan Unit</th>
+                  <th class="text-center">ACC Tim OPS</th>
+                  <th class="text-center">Status</th>
+                  <th class="text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-pengajuan-db" class="bg-white"></tbody>
+            </table>
+          </div>
+        </div>
         
       </div>
     </main>
@@ -443,6 +501,11 @@
                   callGasApi({ action: 'updatePengajuanFields', token, id, changes })
                     .then(res => onSuccess && onSuccess(res))
                     .catch(err => onFailure(err));
+                },
+                updatePengajuanDatabaseStatus: function(token, rowIndex, newStatus, accRb, accKtr, alasan) {
+                  callGasApi({ action: 'updatePengajuanDatabaseStatus', token, rowIndex, newStatus, accRb, accKtr, alasan })
+                    .then(res => onSuccess && onSuccess(res))
+                    .catch(err => onFailure(err));
                 }
               };
               return runner;
@@ -462,6 +525,8 @@
     if (logoSide) logoSide.src = LINK_LOGO_BIMBA;
 
     let currentPengajuanData = [];
+    let currentPengajuanDbData = [];
+    let filteredPengajuanDbData = [];
     let currentRiwayatArchiveData = [];
     let filteredPengajuanData = [];
     let currentDatabaseData = [];
@@ -556,13 +621,16 @@
           knownSubmissionCount = rawPengajuan.length;
 
           currentPengajuanData = autoSortData(rawPengajuan, currentSortDir);
+          currentPengajuanDbData = payload.pengajuanDatabase || [];
           currentRiwayatArchiveData = payload.riwayatArchive || [];
           currentSppData = payload.spp || [];
           currentDatabaseData = payload.database || currentPengajuanData.filter(x => x.status === 'Disetujui');
           populatePeriodeFilters();
           populatePengajuanUnitFilter();
+          populatePengajuanDbUnitFilter();
           updatePengajuanStatusCounts();
           applyPengajuanFilters();
+          applyPengajuanDbFilters();
           applyDatabaseFilters();
           renderSppTable(currentSppData);
           const st = payload.dashboard || {};
@@ -683,136 +751,18 @@
       const inactiveClass = "sidebar-btn w-full flex items-center gap-3 px-3 py-3 rounded-lg text-blue-100/80 hover:bg-blue-700/50 hover:text-white transition-all text-sm font-medium border border-transparent";
       const activeClass = "sidebar-btn active w-full flex items-center gap-3 px-3 py-3 rounded-lg text-white bg-blue-900/50 border border-blue-700/50 shadow-sm transition-all text-sm font-medium";
 
-      ['dashboard', 'database', 'pengajuan'].forEach(id => {
-        document.getElementById('btn-' + id).className = inactiveClass;
+      ['dashboard', 'database', 'pengajuan', 'pengajuan-db'].forEach(id => {
+        const btn = document.getElementById('btn-' + id);
+        if (btn) btn.className = id === 'pengajuan-db'
+          ? "sidebar-btn w-full flex items-center justify-between gap-2 px-3 py-3 rounded-lg text-blue-100/80 hover:bg-blue-700/50 hover:text-white transition-all text-sm font-medium border border-transparent"
+          : inactiveClass;
       });
       document.getElementById(tabId).classList.add('active');
-      document.getElementById('btn-' + tabId).className = activeClass;
-    }
-
-    function formatDateDDMMYYYY(val) {
-      const s = String(val || '').trim();
-      if (!s || s === '-') return s || '-';
-      const iso = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:\s+(\d{1,2}:\d{2}(?::\d{2})?))?/);
-      if (iso) {
-        const base = `${iso[3].padStart(2, '0')}/${iso[2].padStart(2, '0')}/${iso[1]}`;
-        return iso[4] ? `${base} ${iso[4]}` : base;
-      }
-      const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+(\d{1,2}:\d{2}(?::\d{2})?))?/);
-      if (dmy) {
-        const base = `${dmy[1].padStart(2, '0')}/${dmy[2].padStart(2, '0')}/${dmy[3]}`;
-        return dmy[4] ? `${base} ${dmy[4]}` : base;
-      }
-      return s;
-    }
-
-    function formatNowDDMMYYYY(withTime = true) {
-      const now = new Date();
-      const dd = String(now.getDate()).padStart(2, '0');
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const yyyy = now.getFullYear();
-      if (!withTime) return `${dd}/${mm}/${yyyy}`;
-      const hh = String(now.getHours()).padStart(2, '0');
-      const min = String(now.getMinutes()).padStart(2, '0');
-      const ss = String(now.getSeconds()).padStart(2, '0');
-      return `${dd}/${mm}/${yyyy} ${hh}:${min}:${ss}`;
-    }
-
-    function calculateMasaKerja(tglMasuk) {
-      if (!tglMasuk || tglMasuk === "-") return "-";
-      let start;
-      const dmy = String(tglMasuk).trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
-      if (dmy) {
-        start = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
-      } else {
-        start = new Date(tglMasuk);
-      }
-      if (isNaN(start.getTime())) return tglMasuk;
-
-      const now = new Date();
-      let years = now.getFullYear() - start.getFullYear();
-      let months = now.getMonth() - start.getMonth();
-      if (months < 0) { years--; months += 12; }
-      return `${years} thn ${months} bln`;
-    }
-
-    async function exportExcelWithStyle(dataList, sheetName, fileName) {
-        if (!window.ExcelJS) {
-            showToast("Library pembuat Excel sedang dimuat, mohon tunggu sebentar.", "error");
-            return;
-        }
-        const workbook = new ExcelJS.Workbook();
-        const worksheet = workbook.addWorksheet(sheetName);
-        if (dataList.length === 0) return;
-
-        const headers = Object.keys(dataList[0]);
-        worksheet.columns = headers.map(h => ({ header: h, key: h, width: 22 }));
-        worksheet.addRows(dataList);
-
-        const headerRow = worksheet.getRow(1);
-        headerRow.eachCell((cell) => {
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2563EB' } };
-            cell.font = { color: { argb: 'FFFFFFFF' }, bold: true };
-            cell.alignment = { vertical: 'middle', horizontal: 'center' };
-            cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
-        });
-
-        worksheet.eachRow((row, rowNumber) => {
-            if (rowNumber > 1) { 
-                row.eachCell((cell) => {
-                    cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
-                    cell.alignment = { vertical: 'middle' };
-                });
-            }
-        });
-
-        const buffer = await workbook.xlsx.writeBuffer();
-        const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = fileName;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-    }
-
-    function exportData(type) {
-      const sourceList = filteredDatabaseData.length ? filteredDatabaseData : currentDatabaseData;
-      if (sourceList.length === 0) { showToast("Tidak ada data 'Disetujui' untuk diekspor!", "error"); return; }
-
-      const exportList = sourceList.map((item, index) => ({
-        "No": index + 1,
-        "Periode": item.periode || "-",
-        "Nama Unit": item.unit,
-        "Nama Relawan": item.nama,
-        "Jabatan": item.jabatan || "-",
-        "Tanggal Masuk": formatDateDDMMYYYY(item.tglMasuk),
-        "Masa Kerja": calculateMasaKerja(item.tglMasuk),
-        "KTR Sebelumnya": item.ktrSaatIni,
-        "KTR Disetujui": item.pengajuanKTR,
-        "Rekomendasi": item.rekomendasi || "-",  
-        "Diproses Oleh": item.diprosesOleh || "-",  
-        "Keterangan": "-"                        
-      }));
-
-      if (type === 'xlsx') {
-        const fileName = `Laporan_KTR_Disetujui_${formatNowDDMMYYYY(false).replace(/\//g, '-')}.xlsx`;
-        exportExcelWithStyle(exportList, "KTR_Disetujui", fileName);
-      } else if (type === 'pdf') {
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF('landscape');
-        doc.setFontSize(16); doc.text("Laporan Final Pengajuan KTR Relawan Unit - biMBA AIUEO", 14, 15);
-        doc.setFontSize(10); doc.text(`Tanggal Cetak: ${formatNowDDMMYYYY(true)} WIB`, 14, 22);
-        const body = exportList.map(item => Object.values(item));
-        const head = [Object.keys(exportList[0])];
-        
-        doc.autoTable({
-          head: head, body: body, startY: 28, theme: 'grid',
-          headStyles: { fillColor: [37, 99, 235], halign: 'center' },
-          styles: { fontSize: 8, cellPadding: 2 }, 
-          columnStyles: { 0: { halign: 'center', cellWidth: 10 } }
-        });
-        doc.save(`Laporan_KTR_Disetujui_${formatNowDDMMYYYY(false).replace(/\//g, '-')}.pdf`);
+      const activeBtn = document.getElementById('btn-' + tabId);
+      if (activeBtn) {
+        activeBtn.className = tabId === 'pengajuan-db'
+          ? "sidebar-btn active w-full flex items-center justify-between gap-2 px-3 py-3 rounded-lg text-white bg-blue-900/50 border border-blue-700/50 shadow-sm transition-all text-sm font-medium"
+          : activeClass;
       }
     }
 
@@ -912,8 +862,274 @@
       applyPengajuanFilters();
     }
 
-    function escapeHtml(value) {
-      return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    function populatePengajuanDbUnitFilter() {
+      const select = document.getElementById('filterUnitPengajuanDb');
+      if (!select) return;
+      const selected = select.value;
+      const units = [...new Set(currentPengajuanDbData.map(item => (item.unit || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+      select.innerHTML = '<option value="">Semua Unit</option>' + units.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+      if (units.includes(selected)) select.value = selected;
+    }
+
+    function updatePengajuanDbCounts() {
+      const count = st => currentPengajuanDbData.filter(x => (x.status || 'Pending') === st).length;
+      const disetujui = count('Disetujui');
+      const ditolak = count('Tidak Disarankan');
+      const pending = count('Pending');
+      if (document.getElementById('countDbDisetujui')) document.getElementById('countDbDisetujui').textContent = `Disetujui: ${disetujui}`;
+      if (document.getElementById('countDbDitolak')) document.getElementById('countDbDitolak').textContent = `Tidak disarankan: ${ditolak}`;
+      if (document.getElementById('countDbPending')) document.getElementById('countDbPending').textContent = `Menunggu: ${pending}`;
+      const badge = document.getElementById('badgePengajuanDbPending');
+      if (badge) {
+        badge.textContent = pending;
+        badge.classList.toggle('hidden', pending === 0);
+      }
+    }
+
+    function applyPengajuanDbFilters() {
+      const search = (document.getElementById('searchPengajuanDb')?.value || '').trim().toLowerCase();
+      const status = document.getElementById('filterStatusPengajuanDb')?.value || '';
+      const unit = document.getElementById('filterUnitPengajuanDb')?.value || '';
+      filteredPengajuanDbData = currentPengajuanDbData.filter(item => {
+        const matchSearch = !search || [item.unit, item.nama, item.jabatan, item.ktrSaatIni, item.accKtr, item.diprosesOleh].some(v => String(v || '').toLowerCase().includes(search));
+        const matchStatus = !status || (item.status || 'Pending') === status;
+        const matchUnit = !unit || (item.unit || '').trim() === unit;
+        return matchSearch && matchStatus && matchUnit;
+      });
+      updatePengajuanDbCounts();
+      renderPengajuanDbRows(filteredPengajuanDbData);
+      const summary = document.getElementById('pengajuanDbFilterSummary');
+      if (summary) summary.textContent = `Menampilkan ${filteredPengajuanDbData.length} dari ${currentPengajuanDbData.length} pengajuan database`;
+    }
+
+    function resetPengajuanDbFilters() {
+      if (document.getElementById('searchPengajuanDb')) document.getElementById('searchPengajuanDb').value = '';
+      if (document.getElementById('filterStatusPengajuanDb')) document.getElementById('filterStatusPengajuanDb').value = '';
+      if (document.getElementById('filterUnitPengajuanDb')) document.getElementById('filterUnitPengajuanDb').value = '';
+      applyPengajuanDbFilters();
+    }
+
+    function renderPengajuanDbRows(data) {
+      const tbody = document.getElementById('tbody-pengajuan-db');
+      if (!tbody) return;
+      const userRole = sessionStorage.getItem('activeRole');
+      const html = data.map((row, idx) => {
+        const statusColor = row.status === 'Disetujui'
+          ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+          : (row.status === 'Tidak Disarankan' ? 'bg-rose-100 text-rose-700 border-rose-200' : 'bg-amber-100 text-amber-700 border-amber-200');
+        const accDisplay = (row.accRb || row.accKtr)
+          ? `<span class="font-bold text-emerald-700">${escapeHtml(row.accRb || '-')} / ${escapeHtml(row.accKtr || '-')}</span>`
+          : `<span class="text-slate-400 italic text-xs">Belum diisi</span>`;
+
+        let btns = `<button onclick="showDetailDatabase('${row.id}')" title="Periksa & Proses" class="w-8 h-8 rounded bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-600 hover:text-white transition-all"><i class="fa-solid fa-eye"></i></button>`;
+        if (userRole === 'Admin') {
+          if (row.status === 'Pending') {
+            btns += `<button onclick="quickAccDatabase('${row.id}')" title="ACC Sesuai Pengajuan Unit" class="w-8 h-8 rounded bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-600 hover:text-white transition-all"><i class="fa-solid fa-check"></i></button>`;
+          } else {
+            btns += `<button onclick="resetDatabaseRowStatus('${row.id}')" title="Batalkan Proses" class="w-8 h-8 rounded bg-slate-100 border border-slate-300 text-slate-600 hover:bg-slate-600 hover:text-white transition-all"><i class="fa-solid fa-rotate-left"></i></button>`;
+          }
+        }
+
+        return `
+          <tr class="hover:bg-slate-50 transition-colors">
+            <td class="text-center border">${idx + 1}</td>
+            <td class="font-bold border text-slate-700">${escapeHtml(row.unit)}</td>
+            <td class="font-medium border text-slate-800">${escapeHtml(row.nama)}</td>
+            <td class="border text-xs text-slate-600">${escapeHtml(row.jabatan)}</td>
+            <td class="text-center border text-xs text-slate-600">${escapeHtml(row.masaKerja)}</td>
+            <td class="text-center border font-bold text-blue-700">${escapeHtml(row.rbSaatIni)} / ${escapeHtml(row.ktrSaatIni)}</td>
+            <td class="text-center border">${accDisplay}</td>
+            <td class="text-center border">
+              <span class="px-2 py-1 border rounded-full text-[11px] uppercase tracking-wider font-bold shadow-sm ${statusColor}">${escapeHtml(row.status)}</span>
+              ${row.diprosesOleh && row.diprosesOleh !== '-' ? `<div class="text-[10px] text-slate-500 mt-1">Oleh: ${escapeHtml(row.diprosesOleh)}</div>` : ''}
+            </td>
+            <td class="text-center border"><div class="flex justify-center gap-1.5">${btns}</div></td>
+          </tr>`;
+      }).join('');
+      tbody.innerHTML = html || `<tr><td colspan="9" class="text-center py-8 text-slate-500">Belum ada data pada sheet PENGAJUAN DARI DATABASE.</td></tr>`;
+    }
+
+    function showDetailDatabase(id) {
+      const data = currentPengajuanDbData.find(x => x.id === id);
+      if (!data) return;
+
+      const sppInfo = currentSppData.find(s => normalizeUnitComparisonKey(s.unit) === normalizeUnitComparisonKey(data.unit));
+      const valMA = sppInfo ? sppInfo.ma : '-';
+      const valPenerimaan = sppInfo ? sppInfo.penerimaan : '-';
+      const valImbalan = sppInfo ? sppInfo.imbalan : '-';
+      const valPct = sppInfo ? sppInfo.persentase : '-';
+      const pctValue = parseFloat(String(valPct).replace(',', '.').replace('%', ''));
+
+      let pctColor = 'text-slate-600 bg-slate-50 border-slate-200';
+      let pctLabel = 'Data SPP Unit';
+      if (!isNaN(pctValue)) {
+        if (pctValue < 40) { pctColor = 'text-emerald-700 bg-emerald-50 border-emerald-200'; pctLabel = 'Saran: Setujui (< 40%)'; }
+        else if (pctValue === 40) { pctColor = 'text-amber-700 bg-amber-50 border-amber-200'; pctLabel = 'Saran: Pertimbangkan (40%)'; }
+        else { pctColor = 'text-red-700 bg-red-50 border-red-200'; pctLabel = 'Saran: Tidak Disarankan (> 40%)'; }
+      }
+
+      const defaultAccRb = data.accRb || (data.rbSaatIni !== '-' ? data.rbSaatIni : '');
+      const defaultAccKtr = data.accKtr || (data.ktrSaatIni !== '-' ? data.ktrSaatIni : '');
+      const userRole = sessionStorage.getItem('activeRole');
+
+      document.getElementById('modalContent').innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="bg-white p-4 rounded-xl border shadow-sm">
+            <h4 class="text-xs font-bold text-blue-700 mb-3 border-b pb-1">DATA RELAWAN (DARI DATABASE)</h4>
+            <table class="w-full text-sm">
+              <tr><td class="py-1.5 text-slate-500">Baris Sheet</td><td class="font-bold text-blue-600">${escapeHtml(data.id)}</td></tr>
+              <tr><td class="py-1.5 text-slate-500">Nama Unit</td><td class="font-bold text-slate-800">${escapeHtml(data.unit)}</td></tr>
+              <tr><td class="py-1.5 text-slate-500">Nama Relawan</td><td class="font-semibold text-slate-800">${escapeHtml(data.nama)}</td></tr>
+              <tr><td class="py-1.5 text-slate-500">Jabatan</td><td>${escapeHtml(data.jabatan)}</td></tr>
+              <tr><td class="py-1.5 text-slate-500">Tanggal Masuk</td><td>${escapeHtml(data.tglMasuk)}</td></tr>
+              <tr><td class="py-1.5 text-slate-500">Masa Kerja</td><td class="font-semibold text-indigo-700">${escapeHtml(data.masaKerja)}</td></tr>
+            </table>
+          </div>
+
+          <div class="bg-white p-4 rounded-xl border shadow-sm space-y-3">
+            <h4 class="text-xs font-bold text-blue-700 mb-2 border-b pb-1">PENGAJUAN UNIT &amp; KEPUTUSAN TIM OPS</h4>
+            <div class="p-3 bg-blue-50/70 border border-blue-200 rounded-lg text-sm">
+              <span class="text-[11px] font-bold uppercase text-blue-700 block">Pengajuan Dari Unit</span>
+              <span class="text-lg font-extrabold text-slate-800">${escapeHtml(data.rbSaatIni)} — ${escapeHtml(data.ktrSaatIni)}</span>
+            </div>
+
+            ${userRole === 'Admin' ? `
+              <div class="space-y-2.5 pt-1">
+                <p class="text-xs font-bold text-slate-700 uppercase">Isian ACC Tim OPS (Kornit):</p>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">ACC Pengajuan RB</label>
+                    <input type="text" id="dbAccRbInput" value="${escapeEditValue(defaultAccRb)}" placeholder="Contoh: RB40" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">ACC Pengajuan KTR</label>
+                    <input type="text" id="dbAccKtrInput" value="${escapeEditValue(defaultAccKtr)}" placeholder="Contoh: KTR 2B" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Catatan / Alasan (Wajib jika Tidak Disarankan)</label>
+                  <input type="text" id="dbNoteInput" value="${escapeEditValue(data.keterangan)}" placeholder="Tuliskan catatan pemeriksaan Kornit..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+              </div>
+            ` : `
+              <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-sm">
+                <span class="text-[11px] font-bold uppercase text-emerald-700 block">ACC Tim OPS</span>
+                <span class="text-base font-extrabold text-emerald-900">${escapeHtml(data.accRb || '-')} / ${escapeHtml(data.accKtr || '-')}</span>
+              </div>
+            `}
+          </div>
+
+          ${renderPreviousPeriodHistory(data)}
+
+          <div class="md:col-span-2">
+            <h4 class="text-xs font-bold text-slate-600 mb-2 uppercase">Referensi Validasi SPP Unit</h4>
+            <div class="p-4 border rounded-xl flex flex-col gap-3 shadow-sm ${pctColor}">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="text-2xl font-black">${escapeHtml(valPct)}</p>
+                  <p class="text-xs font-bold uppercase tracking-wider mt-0.5">${pctLabel}</p>
+                </div>
+                <span class="text-xs font-semibold">Diproses Oleh: <strong>${escapeHtml(data.diprosesOleh)}</strong></span>
+              </div>
+              <div class="grid grid-cols-3 gap-3 pt-3 border-t border-current/20 text-xs">
+                <div><span class="opacity-70 block font-bold uppercase text-[10px]">MA Unit</span><strong>${escapeHtml(valMA)}</strong></div>
+                <div><span class="opacity-70 block font-bold uppercase text-[10px]">Penerimaan SPP</span><strong>${escapeHtml(valPenerimaan)}</strong></div>
+                <div><span class="opacity-70 block font-bold uppercase text-[10px]">Pembayaran Imbalan</span><strong>${escapeHtml(valImbalan)}</strong></div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+
+      let footerHTML = '';
+      if (userRole === 'Admin') {
+        footerHTML = `
+          <div class="flex flex-wrap gap-2">
+            <button onclick="submitDatabaseDecision('${data.id}', 'Tidak Disarankan')" class="px-5 py-2.5 bg-rose-600 text-white font-bold rounded-lg shadow hover:bg-rose-700 transition-all"><i class="fa-solid fa-xmark mr-1"></i> TIDAK DISARANKAN</button>
+            <button onclick="submitDatabaseDecision('${data.id}', 'Disetujui')" class="px-5 py-2.5 bg-emerald-600 text-white font-bold rounded-lg shadow hover:bg-emerald-700 transition-all"><i class="fa-solid fa-check mr-1"></i> SIMPAN &amp; SETUJUI (ACC)</button>
+            ${data.status !== 'Pending' ? `<button onclick="resetDatabaseRowStatus('${data.id}')" class="px-4 py-2.5 bg-slate-100 border border-slate-300 text-slate-700 font-bold rounded-lg hover:bg-slate-200"><i class="fa-solid fa-rotate-left mr-1"></i> Batal Proses</button>` : ''}
+          </div>`;
+      }
+      document.getElementById('modalFooter').innerHTML = footerHTML + `<button onclick="closeModal()" class="px-6 py-2.5 bg-slate-200 font-semibold rounded-lg hover:bg-slate-300 transition-colors">Tutup</button>`;
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function quickAccDatabase(id) {
+      const item = currentPengajuanDbData.find(x => x.id === id);
+      if (!item) return;
+      saveDatabaseDecision(item, 'Disetujui', item.rbSaatIni, item.ktrSaatIni, '');
+    }
+
+    function resetDatabaseRowStatus(id) {
+      const item = currentPengajuanDbData.find(x => x.id === id);
+      if (!item) return;
+      closeModal();
+      saveDatabaseDecision(item, 'Pending', '', '', '');
+    }
+
+    function submitDatabaseDecision(id, newStatus) {
+      const item = currentPengajuanDbData.find(x => x.id === id);
+      if (!item) return;
+      const accRb = (document.getElementById('dbAccRbInput')?.value || '').trim();
+      const accKtr = (document.getElementById('dbAccKtrInput')?.value || '').trim();
+      const note = (document.getElementById('dbNoteInput')?.value || '').trim();
+
+      if (newStatus === 'Disetujui' && (!accRb || !accKtr)) {
+        showToast('ACC Pengajuan RB dan ACC Pengajuan KTR wajib diisi.', 'error');
+        return;
+      }
+      if (newStatus === 'Tidak Disarankan' && !note) {
+        showToast('Tuliskan alasan pada kolom Catatan / Alasan terlebih dahulu.', 'error');
+        document.getElementById('dbNoteInput')?.focus();
+        return;
+      }
+      closeModal();
+      saveDatabaseDecision(item, newStatus, accRb, accKtr, note);
+    }
+
+    function saveDatabaseDecision(item, newStatus, accRb, accKtr, note) {
+      const snapshot = { status: item.status, accRb: item.accRb, accKtr: item.accKtr, diprosesOleh: item.diprosesOleh, keterangan: item.keterangan };
+      const activeUserName = sessionStorage.getItem('activeUser') || 'Kornit';
+
+      item.status = newStatus;
+      item.accRb = newStatus === 'Disetujui' ? accRb : '';
+      item.accKtr = newStatus === 'Disetujui' ? accKtr : '';
+      item.diprosesOleh = newStatus === 'Pending' ? '-' : activeUserName;
+      item.keterangan = newStatus === 'Pending' ? '' : note;
+
+      applyPengajuanDbFilters();
+      showToast(`Data ${item.nama} langsung diperbarui (${newStatus}).`);
+
+      google.script.run
+        .withSuccessHandler(function() {})
+        .withFailureHandler(function(err) {
+          Object.assign(item, snapshot);
+          applyPengajuanDbFilters();
+          showToast('Gagal menyimpan ke sheet PENGAJUAN DARI DATABASE: ' + (err && err.message ? err.message : err), 'error');
+        })
+        .updatePengajuanDatabaseStatus(authToken, item.rowIndex, newStatus, accRb, accKtr, note);
+    }
+
+    function exportPengajuanDbExcel() {
+      if (!filteredPengajuanDbData.length) {
+        showToast('Tidak ada data pengajuan database untuk diekspor.', 'error');
+        return;
+      }
+      const list = filteredPengajuanDbData.map((r, i) => ({
+        'No': i + 1,
+        'Nama Unit': r.unit,
+        'Nama Relawan': r.nama,
+        'Jabatan': r.jabatan,
+        'Tanggal Masuk': r.tglMasuk,
+        'Masa Kerja': r.masaKerja,
+        'Pengajuan RB': r.rbSaatIni,
+        'Pengajuan KTR': r.ktrSaatIni,
+        'ACC Pengajuan RB': r.accRb || '-',
+        'ACC Pengajuan KTR': r.accKtr || '-',
+        'Status': r.status,
+        'Diproses Oleh': r.diprosesOleh || '-',
+        'Keterangan': r.keterangan || '-'
+      }));
+      exportExcelWithStyle(list, 'Pengajuan_Database', `Pengajuan_Dari_Database_${formatNowDDMMYYYY(false).replace(/\//g, '-')}.xlsx`);
     }
 
     function filterTable(inputId, tableBodyId) {
