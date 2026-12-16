@@ -113,6 +113,13 @@
             <span id="badgePengajuanDbPending" class="sidebar-text hidden px-2 py-0.5 text-[10px] font-extrabold rounded-full bg-amber-400 text-slate-900 shrink-0">0</span>
          </button>
       </div>
+
+      <div class="p-3 border-t border-white/10 mt-auto shrink-0">
+         <button type="button" onclick="logout()" title="Keluar Sistem" class="w-full flex items-center justify-center gap-3 px-3 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm shadow-lg transition-all cursor-pointer">
+            <i class="fa-solid fa-right-from-bracket text-base shrink-0"></i>
+            <span class="sidebar-text whitespace-nowrap">Keluar Sistem</span>
+         </button>
+      </div>
     </aside>
 
     <!-- AREA KONTEN UTAMA -->
@@ -545,6 +552,142 @@
     let knownSubmissionCount = -1;
     let transitionPathData = [];
     let showAllTransitions = false;
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function formatDateDDMMYYYY(val) {
+      const s = String(val || '').trim();
+      if (!s || s === '-') return s || '-';
+      const iso = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(.*)$/);
+      if (iso) return `${iso[3].padStart(2, '0')}/${iso[2].padStart(2, '0')}/${iso[1]}${iso[4] || ''}`;
+      const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(.*)$/);
+      if (dmy) return `${dmy[1].padStart(2, '0')}/${dmy[2].padStart(2, '0')}/${dmy[3]}${dmy[4] || ''}`;
+      return s;
+    }
+
+    function formatNowDDMMYYYY(includeTime = true) {
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const yyyy = now.getFullYear();
+      if (!includeTime) return `${dd}/${mm}/${yyyy}`;
+      const hh = String(now.getHours()).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      return `${dd}/${mm}/${yyyy} ${hh}:${min}:${ss} WIB`;
+    }
+
+    function calculateMasaKerja(tglMasuk) {
+      const d = parseTanggalPengajuan(tglMasuk);
+      if (!d) return '-';
+      const now = new Date();
+      let years = now.getFullYear() - d.getFullYear();
+      let months = now.getMonth() - d.getMonth();
+      if (now.getDate() < d.getDate()) months--;
+      if (months < 0) { years--; months += 12; }
+      if (years < 0) return '0 bln';
+      return `${years} thn ${months} bln`;
+    }
+
+    async function exportExcelWithStyle(rows, sheetName, fileName) {
+      if (!rows || !rows.length) {
+        showToast('Tidak ada data untuk diekspor.', 'error');
+        return;
+      }
+      if (typeof ExcelJS === 'undefined') {
+        showToast('Library Excel belum siap.', 'error');
+        return;
+      }
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet(sheetName || 'Data');
+      const headers = Object.keys(rows[0]);
+      ws.addRow(headers);
+      const headerRow = ws.getRow(1);
+      headerRow.eachCell(cell => {
+        cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+      });
+      rows.forEach(r => {
+        const added = ws.addRow(headers.map(h => r[h]));
+        added.eachCell(cell => {
+          cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+        });
+      });
+      ws.columns.forEach(col => {
+        let maxLen = 12;
+        col.eachCell({ includeEmpty: true }, c => {
+          const len = String(c.value || '').length;
+          if (len + 4 > maxLen) maxLen = Math.min(len + 4, 45);
+        });
+        col.width = maxLen;
+      });
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportData(type) {
+      const list = filteredDatabaseData.length ? filteredDatabaseData : currentDatabaseData;
+      if (!list.length) {
+        showToast('Tidak ada data KTR disetujui untuk diekspor.', 'error');
+        return;
+      }
+      if (type === 'xlsx') {
+        const exportRows = list.map((item, i) => ({
+          'No': i + 1,
+          'Periode': item.periode || '-',
+          'Nama Unit': item.unit || '-',
+          'Nama Relawan': item.nama || '-',
+          'Jabatan': item.jabatan || '-',
+          'Tanggal Masuk': formatDateDDMMYYYY(item.tglMasuk),
+          'Masa Kerja': calculateMasaKerja(item.tglMasuk),
+          'KTR Sebelumnya': item.ktrSaatIni || '-',
+          'KTR Disetujui': item.pengajuanKTR || '-',
+          'Rekomendasi': item.rekomendasi || '-',
+          'Diproses Oleh': item.diprosesOleh || '-'
+        }));
+        exportExcelWithStyle(exportRows, 'KTR_Disetujui', `Laporan_KTR_Disetujui_${formatNowDDMMYYYY(false).replace(/\//g, '-')}.xlsx`);
+      } else if (type === 'pdf') {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'landscape' });
+        doc.setFontSize(14);
+        doc.text('Laporan Final Pengajuan KTR Relawan Unit - biMBA AIUEO', 14, 16);
+        doc.setFontSize(9);
+        doc.text('Tanggal Cetak: ' + formatNowDDMMYYYY(true), 14, 22);
+        doc.autoTable({
+          startY: 27,
+          head: [['No', 'Nama Unit', 'Nama Relawan', 'Jabatan', 'Tanggal Masuk', 'Masa Kerja', 'KTR Sebelumnya', 'KTR Disetujui', 'Rekomendasi', 'Diproses Oleh']],
+          body: list.map((item, i) => [
+            i + 1,
+            item.unit || '-',
+            item.nama || '-',
+            item.jabatan || '-',
+            formatDateDDMMYYYY(item.tglMasuk),
+            calculateMasaKerja(item.tglMasuk),
+            item.ktrSaatIni || '-',
+            item.pengajuanKTR || '-',
+            item.rekomendasi || '-',
+            item.diprosesOleh || '-'
+          ]),
+          styles: { fontSize: 8 },
+          headStyles: { fillColor: [37, 99, 235] }
+        });
+        doc.save(`Laporan_KTR_Disetujui_${formatNowDDMMYYYY(false).replace(/\//g, '-')}.pdf`);
+      }
+    }
 
     function toggleSidebar() {
       isSidebarOpen = !isSidebarOpen;
