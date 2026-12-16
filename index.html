@@ -1067,7 +1067,8 @@
         let btns = `<button onclick="showDetailDatabase('${row.id}')" title="Periksa & Proses" class="w-8 h-8 rounded bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-600 hover:text-white transition-all"><i class="fa-solid fa-eye"></i></button>`;
         if (userRole === 'Admin') {
           if (row.status === 'Pending') {
-            btns += `<button onclick="quickAccDatabase('${row.id}')" title="ACC Sesuai Pengajuan Unit" class="w-8 h-8 rounded bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-600 hover:text-white transition-all"><i class="fa-solid fa-check"></i></button>`;
+            btns += `<button onclick="quickAccDatabase('${row.id}')" title="ACC (Setujui)" class="w-8 h-8 rounded bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-600 hover:text-white transition-all"><i class="fa-solid fa-check"></i></button>` +
+                    `<button onclick="quickRejectDatabase('${row.id}')" title="Tidak Disarankan" class="w-8 h-8 rounded bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-600 hover:text-white transition-all"><i class="fa-solid fa-xmark"></i></button>`;
           } else {
             btns += `<button onclick="resetDatabaseRowStatus('${row.id}')" title="Batalkan Proses" class="w-8 h-8 rounded bg-slate-100 border border-slate-300 text-slate-600 hover:bg-slate-600 hover:text-white transition-all"><i class="fa-solid fa-rotate-left"></i></button>`;
           }
@@ -1199,14 +1200,46 @@
     function quickAccDatabase(id) {
       const item = currentPengajuanDbData.find(x => x.id === id);
       if (!item) return;
-      saveDatabaseDecision(item, 'Disetujui', item.rbSaatIni, item.ktrSaatIni, '');
+      const targetRb = item.accRb || item.rbSaatIni;
+      const targetKtr = item.accKtr || item.ktrSaatIni;
+      pendingAction = { type: 'db_acc', idReq: id, targetRb, targetKtr };
+      const iconEl = document.getElementById('confirmIcon');
+      const titleEl = document.getElementById('confirmTitle');
+      const msgEl = document.getElementById('confirmMessage');
+      const btnEl = document.getElementById('btnConfirmAction');
+      iconEl.className = 'w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center text-3xl bg-emerald-100 text-emerald-600';
+      iconEl.innerHTML = '<i class="fa-solid fa-check"></i>';
+      titleEl.innerText = 'Setujui Pengajuan Database?';
+      msgEl.innerText = `Setujui pengajuan atas nama ${item.nama} menjadi ${targetRb} / ${targetKtr}?`;
+      btnEl.className = 'px-5 py-2.5 text-white font-semibold rounded-lg transition-colors w-full bg-emerald-600 hover:bg-emerald-700';
+      btnEl.innerText = 'Ya, Setujui';
+      document.getElementById('customConfirmModal').classList.remove('hidden');
+    }
+
+    function quickRejectDatabase(id) {
+      const item = currentPengajuanDbData.find(x => x.id === id);
+      if (!item) return;
+      pendingAction = { type: 'db_reject', idReq: id };
+      document.getElementById('promptInputAlasan').value = '';
+      document.getElementById('promptError').classList.add('hidden');
+      document.getElementById('customPromptModal').classList.remove('hidden');
     }
 
     function resetDatabaseRowStatus(id) {
       const item = currentPengajuanDbData.find(x => x.id === id);
       if (!item) return;
-      closeModal();
-      saveDatabaseDecision(item, 'Pending', '', '', '');
+      pendingAction = { type: 'db_reset', idReq: id };
+      const iconEl = document.getElementById('confirmIcon');
+      const titleEl = document.getElementById('confirmTitle');
+      const msgEl = document.getElementById('confirmMessage');
+      const btnEl = document.getElementById('btnConfirmAction');
+      iconEl.className = 'w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center text-3xl bg-slate-100 text-slate-600';
+      iconEl.innerHTML = '<i class="fa-solid fa-rotate-left"></i>';
+      titleEl.innerText = 'Batalkan Proses?';
+      msgEl.innerText = `Kembalikan status pengajuan database atas nama ${item.nama} menjadi Pending?`;
+      btnEl.className = 'px-5 py-2.5 text-white font-semibold rounded-lg transition-colors w-full bg-slate-600 hover:bg-slate-700';
+      btnEl.innerText = 'Ya, Batalkan';
+      document.getElementById('customConfirmModal').classList.remove('hidden');
     }
 
     function submitDatabaseDecision(id, newStatus) {
@@ -1234,8 +1267,10 @@
       const activeUserName = sessionStorage.getItem('activeUser') || 'Kornit';
 
       item.status = newStatus;
-      item.accRb = newStatus === 'Disetujui' ? accRb : '';
-      item.accKtr = newStatus === 'Disetujui' ? accKtr : '';
+      if (newStatus === 'Disetujui') {
+        item.accRb = accRb;
+        item.accKtr = accKtr;
+      }
       item.diprosesOleh = newStatus === 'Pending' ? '-' : activeUserName;
       item.keterangan = newStatus === 'Pending' ? '' : note;
 
@@ -1249,7 +1284,7 @@
           applyPengajuanDbFilters();
           showToast('Gagal menyimpan ke sheet PENGAJUAN DARI DATABASE: ' + (err && err.message ? err.message : err), 'error');
         })
-        .updatePengajuanDatabaseStatus(authToken, item.rowIndex, newStatus, accRb, accKtr, note);
+        .updatePengajuanDatabaseStatus(authToken, item.rowIndex, newStatus, item.accRb, item.accKtr, note);
     }
 
     function exportPengajuanDbExcel() {
@@ -2241,6 +2276,20 @@
     window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('btnConfirmAction').addEventListener('click', () => {
         closeCustomConfirm();
+        if (pendingAction && pendingAction.type === 'db_acc') {
+          const item = currentPengajuanDbData.find(x => x.id === pendingAction.idReq);
+          const { targetRb, targetKtr } = pendingAction;
+          pendingAction = null;
+          if (item) saveDatabaseDecision(item, 'Disetujui', targetRb, targetKtr, '');
+          return;
+        }
+        if (pendingAction && pendingAction.type === 'db_reset') {
+          const item = currentPengajuanDbData.find(x => x.id === pendingAction.idReq);
+          pendingAction = null;
+          closeModal();
+          if (item) saveDatabaseDecision(item, 'Pending', '', '', '');
+          return;
+        }
         executeStatusUpdate("");
       });
 
@@ -2252,6 +2301,12 @@
           return;
         }
         closeCustomPrompt();
+        if (pendingAction && pendingAction.type === 'db_reject') {
+          const item = currentPengajuanDbData.find(x => x.id === pendingAction.idReq);
+          pendingAction = null;
+          if (item) saveDatabaseDecision(item, 'Tidak Disarankan', '', '', alasan);
+          return;
+        }
         executeStatusUpdate(alasan);
       });
     });
