@@ -730,13 +730,17 @@
         exportExcelWithStyle(exportRows, 'KTR_Disetujui', `Laporan_KTR_Disetujui_${formatNowDDMMYYYY(false).replace(/\//g, '-')}.xlsx`);
       } else if (type === 'pdf') {
         const { jsPDF } = window.jspdf;
-        const doc = new jsPDF({ orientation: 'landscape' });
+        const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
         doc.setFontSize(14);
-        doc.text('Laporan Final Pengajuan KTR Relawan Unit - biMBA AIUEO', 14, 16);
+        doc.text('Laporan Final Pengajuan KTR Relawan Unit - biMBA AIUEO', 12, 14);
         doc.setFontSize(9);
-        doc.text('Tanggal Cetak: ' + formatNowDDMMYYYY(true), 14, 22);
+        doc.text('Tanggal Cetak: ' + formatNowDDMMYYYY(true), 12, 20);
         doc.autoTable({
-          startY: 27,
+          startY: 25,
+          theme: 'grid',
+          rowPageBreak: 'avoid',
+          showHead: 'everyPage',
+          margin: { top: 15, right: 12, bottom: 16, left: 12 },
           head: [['No', 'Nama Unit', 'Nama Relawan', 'Jabatan', 'Tanggal Masuk', 'Masa Kerja', 'KTR Sebelumnya', 'KTR Disetujui', 'Rekomendasi', 'Diproses Oleh']],
           body: list.map((item, i) => [
             i + 1,
@@ -750,8 +754,43 @@
             item.rekomendasi || '-',
             item.diprosesOleh || '-'
           ]),
-          styles: { fontSize: 8 },
-          headStyles: { fillColor: [37, 99, 235] }
+          styles: {
+            fontSize: 7.5,
+            cellPadding: { top: 2.5, right: 2.5, bottom: 2.5, left: 2.5 },
+            lineWidth: 0.25,
+            lineColor: [203, 213, 225],
+            textColor: [30, 41, 59],
+            valign: 'middle',
+            overflow: 'linebreak'
+          },
+          headStyles: {
+            fillColor: [37, 99, 235],
+            textColor: [255, 255, 255],
+            fontStyle: 'bold',
+            halign: 'center',
+            lineWidth: 0.25,
+            lineColor: [30, 64, 175]
+          },
+          alternateRowStyles: {
+            fillColor: [248, 250, 252]
+          },
+          columnStyles: {
+            0: { halign: 'center', cellWidth: 10 },
+            4: { halign: 'center', cellWidth: 22 },
+            5: { halign: 'center', cellWidth: 22 },
+            6: { halign: 'center', cellWidth: 22 },
+            7: { halign: 'center', cellWidth: 22 }
+          },
+          didDrawPage: function(data) {
+            const pageCount = doc.internal.getNumberOfPages();
+            const pageSize = doc.internal.pageSize;
+            const pageHeight = pageSize.height ? pageSize.height : pageSize.getHeight();
+            const pageWidth = pageSize.width ? pageSize.width : pageSize.getWidth();
+            doc.setFontSize(8);
+            doc.setTextColor(100, 116, 139);
+            doc.text(`Halaman ${data.pageNumber} dari ${pageCount}`, pageWidth - 12, pageHeight - 8, { align: 'right' });
+            doc.text('Sistem Pengajuan KTR Relawan Unit — biMBA AIUEO', 12, pageHeight - 8);
+          }
         });
         doc.save(`Laporan_KTR_Disetujui_${formatNowDDMMYYYY(false).replace(/\//g, '-')}.pdf`);
       }
